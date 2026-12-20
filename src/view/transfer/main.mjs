@@ -1,3 +1,18 @@
+/**
+ *
+ *	@Project: @cldmv/digby-ext-transfer
+ *	@Filename: src/view/transfer/main.mjs
+ *	@Date: 2026-10-31T21:59:02-07:00 (1793509142)
+ *	@Author: Nate Corcoran <CLDMV>
+ *	@Email: <Shinrai@users.noreply.github.com>
+ *	-----
+ *	@Last modified by: Nate Corcoran <CLDMV> (Shinrai@users.noreply.github.com)
+ *	@Last modified time: 2026-12-20T15:09:23-08:00 (1797808163)
+ *	-----
+ *	@Copyright: Copyright (c) 2013-2026 Catalyzed Motivation Inc. All rights reserved.
+ *
+ */
+
 /*
  * The main view's render leaf — composed at ext.<app>.transfer.main.render.
  *
