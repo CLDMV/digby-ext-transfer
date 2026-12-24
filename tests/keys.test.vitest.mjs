@@ -226,7 +226,7 @@ async function standIn() {
 	const { createKeys } = (await lib()).keys;
 	const rows = [];
 	const values = new Map();
-	const broken = { records: false, secrets: false, sealed: false };
+	const broken = { records: false, secrets: false, sealed: false, unchanged: false };
 	const records = {
 		find: async (_type, where) => {
 			if (broken.records) throw new Error("the database cannot be read");
@@ -237,6 +237,7 @@ async function standIn() {
 			const at = rows.findIndex((row) => row.id === id);
 			if (op === "create") rows.push({ id, rowVersion: 1, ...fields });
 			else if (op === "delete") rows.splice(at, 1);
+			else if (broken.unchanged) return { status: "noop", record: rows[at] };
 			else Object.assign(rows[at], fields);
 			return { status: "applied", record: op === "delete" ? null : rows.at(op === "create" ? -1 : at) };
 		}
@@ -245,7 +246,7 @@ async function standIn() {
 		get: async (key, opts) => {
 			if (broken.secrets) throw new Error("the secrets file cannot be read");
 			if (broken.sealed) {
-				if (opts?.strict === true) throw new Error("the secret cannot be decrypted");
+				if (opts?.strict === true) throw Object.assign(new Error("the secret cannot be decrypted"), { code: "secret-unreadable" });
 				return null;
 			}
 			return values.get(key) ?? null;
@@ -310,6 +311,25 @@ describe("keyFor", () => {
 		broken.secrets = false;
 		broken.sealed = true;
 		await expect(ask()).rejects.toThrow("cannot be decrypted");
+	});
+});
+
+describe("reveal and list, over stand-in stores", () => {
+	it("shows nothing when the mark changed nothing, on a host that runs two at once", async () => {
+		const { keys, broken } = await standIn();
+		await keys.make({ name: "twice.example.com" });
+		broken.unchanged = true;
+		await expect(keys.reveal({ name: "twice.example.com" })).rejects.toMatchObject({ code: "ALREADY_REVEALED" });
+	});
+
+	it("lists a key whose secret cannot be decrypted as not usable, and no other fault that way", async () => {
+		const { keys, broken } = await standIn();
+		await keys.make({ name: "sealed.example.com" });
+		broken.sealed = true;
+		await expect(keys.list()).resolves.toMatchObject([{ name: "sealed.example.com.", usable: false }]);
+		broken.sealed = false;
+		broken.secrets = true;
+		await expect(keys.list()).rejects.toThrow("the secrets file cannot be read");
 	});
 });
 

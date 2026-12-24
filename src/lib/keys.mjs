@@ -125,6 +125,19 @@ export function createKeys({ records, secrets }) {
 	/** A record's secret as base64, or null when the store has none. */
 	const secretOf = async (record) => (await secrets.get(secretKeyOf(record.id), { strict: true })) ?? null;
 
+	/**
+	 * Whether a record's secret is there and can be read. One that is stored and cannot be decrypted is not usable either,
+	 * and the list must still name its key, so that it can be removed. Any other fault goes on up.
+	 */
+	async function isUsable(record) {
+		try {
+			return (await secretOf(record)) !== null;
+		} catch (err) {
+			if (err?.code !== "secret-unreadable") throw err;
+			return false;
+		}
+	}
+
 	async function writeSecret(id, value) {
 		if ((await secrets.set(secretKeyOf(id), value)) !== true) throw new Error("the secret store did not take the write");
 	}
@@ -174,7 +187,9 @@ export function createKeys({ records, secrets }) {
 			const record = await existing(input);
 			const why = revealRefusal(record);
 			if (why) throw why;
-			await records.apply({ recordType: TYPE, op: "update", id: record.id, ifRevision: record.rowVersion, fields: { revealed: true } });
+			const { status } = await records.apply({ recordType: TYPE, op: "update", id: record.id, ifRevision: record.rowVersion, fields: { revealed: true } });
+			// A write that changed nothing: the mark was there already, so someone else was shown the secret.
+			if (status !== "applied") throw revealRefusal({ revealed: true });
 			const secret = await secretOf(record);
 			// thrown inside the action, so the mark above is undone with it
 			if (secret === null) throw refusal(TransferErrorCode.NO_SECRET, "This key has no secret any more. Remove it and make a new one.", "name");
@@ -187,7 +202,7 @@ export function createKeys({ records, secrets }) {
 			const out = [];
 			for (const record of [...rows].sort((a, b) => (a.key < b.key ? -1 : 1))) {
 				const { name, algorithm, made, origin, revealed } = record;
-				out.push({ name, algorithm, made, origin, revealed, usable: (await secretOf(record)) !== null });
+				out.push({ name, algorithm, made, origin, revealed, usable: await isUsable(record) });
 			}
 			return out;
 		},

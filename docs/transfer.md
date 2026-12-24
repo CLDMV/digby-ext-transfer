@@ -50,7 +50,7 @@ A command registered by the extension is not in the manifest's `contributes.comm
 - **Made here:** the secret is random, as long as the hash (32, 48 or 64 octets). `reveal` shows it once, to copy to the other server. A second `reveal` is refused; if the copy was lost, remove the key and make a new one.
 - **Entered:** the other server made the secret. It is typed in as base64 (padded, no spaces or line breaks, 16 to 256 octets) and is never shown.
 - **Remove:** the key stops working at once.
-- **`usable: false`:** the record is there and its secret is gone, for example after the secret store was lost. Remove the key and add it again.
+- **`usable: false`:** the record is there and its secret is gone or can no longer be decrypted, for example after the secret store or its key was lost. Remove the key and add it again.
 
 A key is a `tsig-key` record and a secret in the secret store under `tsig-key.<record id>`. The record never holds the secret, a part of it or its length. Both are written or removed in one action. Only the extension's own code can write the record type, so a client cannot create, change or delete a key through the records command. The secret is in no log, no action journal row and no answer but `reveal`'s.
 
