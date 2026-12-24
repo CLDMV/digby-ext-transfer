@@ -109,7 +109,7 @@ async function run(who, command, input) {
 		return { ok: true, value, code: null };
 	} catch (err) {
 		answers.push(inspect(err, { depth: 8 }));
-		return { ok: false, err, code: err?.code ?? null, field: err?.field ?? null };
+		return { ok: false, err, code: err?.code ?? "no code", field: err?.field ?? null };
 	}
 }
 
@@ -226,18 +226,19 @@ async function standIn() {
 	const { createKeys } = (await lib()).keys;
 	const rows = [];
 	const values = new Map();
-	const broken = { records: false, secrets: false, sealed: false, unchanged: false };
+	const broken = { records: false, secrets: false, sealed: false };
 	const records = {
 		find: async (_type, where) => {
 			if (broken.records) throw new Error("the database cannot be read");
-			return rows.filter((row) => row.key === where.key);
+			return rows.filter((row) => row.key === where.key).map((row) => ({ ...row }));
 		},
 		query: async () => rows,
 		apply: async ({ op, id, fields }) => {
 			const at = rows.findIndex((row) => row.id === id);
 			if (op === "create") rows.push({ id, rowVersion: 1, ...fields });
 			else if (op === "delete") rows.splice(at, 1);
-			else if (broken.unchanged) return { status: "noop", record: rows[at] };
+			// as the real store answers a write that changes nothing
+			else if (Object.entries(fields).every(([field, value]) => rows[at][field] === value)) return { status: "noop", record: rows[at] };
 			else Object.assign(rows[at], fields);
 			return { status: "applied", record: op === "delete" ? null : rows.at(op === "create" ? -1 : at) };
 		}
@@ -315,11 +316,11 @@ describe("keyFor", () => {
 });
 
 describe("reveal and list, over stand-in stores", () => {
-	it("shows nothing when the mark changed nothing, on a host that runs two at once", async () => {
-		const { keys, broken } = await standIn();
+	it("shows it to one of two who both read the key before either marked it", async () => {
+		const { keys } = await standIn();
 		await keys.make({ name: "twice.example.com" });
-		broken.unchanged = true;
-		await expect(keys.reveal({ name: "twice.example.com" })).rejects.toMatchObject({ code: "ALREADY_REVEALED" });
+		const replies = await Promise.allSettled([keys.reveal({ name: "twice.example.com" }), keys.reveal({ name: "twice.example.com" })]);
+		expect(replies.map((reply) => (reply.status === "fulfilled" ? "shown" : reply.reason.code))).toEqual(["shown", "ALREADY_REVEALED"]);
 	});
 
 	it("lists the keys by name, whatever the length of the first label or the letter case", async () => {

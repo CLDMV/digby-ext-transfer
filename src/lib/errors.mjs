@@ -16,7 +16,7 @@
 /**
  * @fileoverview The refusals of this extension. Each one is an ANSWER (rummage docs/actions.md): it goes back to the
  * caller and undoes the action, and is never retried. A message names the field and the rule. It never repeats what
- * the caller typed: a secret typed into the wrong box would otherwise be written down with the refusal.
+ * the caller typed, which may be a secret.
  */
 
 import { answer } from "@cldmv/rummage/answer";

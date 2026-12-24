@@ -190,8 +190,9 @@ export function createKeys({ records, secrets }) {
 			const record = await existing(input);
 			const why = revealRefusal(record);
 			if (why) throw why;
-			const { status } = await records.apply({ recordType: TYPE, op: "update", id: record.id, ifRevision: record.rowVersion, fields: { revealed: true } });
-			// A write that changed nothing: the mark was there already, so someone else was shown the secret.
+			const { status } = await records.apply({ recordType: TYPE, op: "update", id: record.id, fields: { revealed: true } });
+			// Two at once: the gate refuses the second when it sees the mark, and the store answers `noop` when the mark came
+			// in after the gate. Either way only the write that set the mark goes on to the secret.
 			if (status !== "applied") throw revealRefusal({ revealed: true });
 			const secret = await secretOf(record);
 			// thrown inside the action, so the mark above is undone with it

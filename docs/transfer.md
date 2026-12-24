@@ -52,9 +52,11 @@ A command registered by the extension is not in the manifest's `contributes.comm
 - **Remove:** the key stops working at once.
 - **`usable: false`:** the record is there and its secret is gone or can no longer be decrypted, for example after the secret store or its key was lost. Remove the key and add it again.
 
-A key is a `tsig-key` record and a secret in the secret store under `tsig-key.<record id>`. The record never holds the secret, a part of it or its length. Both are written or removed in one action. Only the extension's own code can write the record type, so a client cannot create, change or delete a key through the records command. The secret is in no log, no action journal row and no answer but `reveal`'s.
+A key is a `tsig-key` record and a secret in the secret store under `tsig-key.<record id>`. The record never holds the secret, a part of it or its length. Both are written or removed in one action, which needs the app's `actions.transactions` and a secret store that can undo a write (the file stores can). If the process dies between the two, a secret without a record can stay in the store, or a record without a secret, which `list` shows as `usable: false`. Neither works as a key. Only the extension's own code can write the record type, so a client cannot create, change or delete a key through the records command. The secret is in no log, no action journal row and no answer but `reveal`'s.
 
 `enter` and `reveal` are credential commands: never journaled, so they are not replayed or queued, and a failure is simply told to the caller.
+
+A backup holds the keys as they were when it was made. After a restore, a key removed since then works again, and one shown since then can be shown once more: look through `transfer.key.list` and remove what should be gone.
 
 ## Contributes
 
