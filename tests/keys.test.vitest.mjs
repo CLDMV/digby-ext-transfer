@@ -322,6 +322,12 @@ describe("reveal and list, over stand-in stores", () => {
 		await expect(keys.reveal({ name: "twice.example.com" })).rejects.toMatchObject({ code: "ALREADY_REVEALED" });
 	});
 
+	it("lists the keys by name, whatever the length of the first label or the letter case", async () => {
+		const { keys } = await standIn();
+		for (const name of ["zz.example.com", "Bbb.example.com", "aaa.example.com"]) await keys.make({ name });
+		expect((await keys.list()).map((key) => key.name)).toEqual(["aaa.example.com.", "Bbb.example.com.", "zz.example.com."]);
+	});
+
 	it("lists a key whose secret cannot be decrypted as not usable, and no other fault that way", async () => {
 		const { keys, broken } = await standIn();
 		await keys.make({ name: "sealed.example.com" });

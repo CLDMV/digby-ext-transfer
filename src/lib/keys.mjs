@@ -53,6 +53,9 @@ function revealRefusal(record) {
 	return refusal(TransferErrorCode.ALREADY_REVEALED, "This key's secret was already shown, or was typed in. It is not shown again.", "name");
 }
 
+/** Whether a new key's secret counts as shown: an entered one was typed by someone who has it. */
+const startsRevealed = (origin) => origin === "entered";
+
 /** Whether the fields of a create are a whole, well-formed key record and nothing else. */
 function isKeyRecord(fields) {
 	if (Object.keys(fields ?? {}).sort().join() !== FIELDS.join()) return false;
@@ -63,7 +66,7 @@ function isKeyRecord(fields) {
 		id.key === fields.key &&
 		ALGORITHMS.some((entry) => entry.name === fields.algorithm) &&
 		(fields.origin === "made" || fields.origin === "entered") &&
-		fields.revealed === (fields.origin === "entered") &&
+		fields.revealed === startsRevealed(fields.origin) &&
 		Number.isSafeInteger(fields.made)
 	);
 }
@@ -154,7 +157,7 @@ export function createKeys({ records, secrets }) {
 			recordType: TYPE,
 			op: "create",
 			id: UUID.TB().toString(),
-			fields: { name, key, algorithm: algorithm.name, made: Date.now(), origin, revealed: origin === "entered" }
+			fields: { name, key, algorithm: algorithm.name, made: Date.now(), origin, revealed: startsRevealed(origin) }
 		});
 		await writeSecret(record.id, secret);
 		return { name, algorithm: algorithm.name };
@@ -200,7 +203,7 @@ export function createKeys({ records, secrets }) {
 		async list() {
 			const rows = await records.query(TYPE, {});
 			const out = [];
-			for (const record of [...rows].sort((a, b) => (a.key < b.key ? -1 : 1))) {
+			for (const record of [...rows].sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1))) {
 				const { name, algorithm, made, origin, revealed } = record;
 				out.push({ name, algorithm, made, origin, revealed, usable: await isUsable(record) });
 			}
