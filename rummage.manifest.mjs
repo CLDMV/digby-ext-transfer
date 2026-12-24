@@ -41,5 +41,13 @@
 
 export default {
 	protocol: { version: "1.0" },
-	i18n: { prefix: "transfer" }
+	i18n: { prefix: "transfer" },
+	// The DNS wire codec: the root leaf captures the surface (self.wire) into the codec seam at activate (src/lib/codec.mjs).
+	requires: ["@cldmv/digby-ext-wire"],
+	// The keys for signed zone copies (CLDMV/digby#27). A record holds no secret, no part of one and no length of one: the
+	// secret is only in the secret store. The type's rules are the leaf at src/api/records/tsig-key/validate.mjs, which
+	// refuses every write that does not come from this extension.
+	records: {
+		"tsig-key": { scope: "org", drive: false, title: "{name}", unique: ["key"] }
+	}
 };
