@@ -13,7 +13,7 @@
 
 ## What it does
 
-TODO: describe the user-facing behaviour and where it shows up in the shell.
+Keeps the keys for signed zone copies: the shared secrets two DNS servers sign their messages with (TSIG, RFC 8945).
 
 ## The sectional layout
 
@@ -27,11 +27,34 @@ that entered through the composed api — capture what a stored closure needs du
 
 ## Public API
 
-What `context.extensions.get("transfer")` returns. Document each method.
+No leaf is published. No other extension may ask for a key.
 
 ## Commands
 
-`manifest.contributes.commands` — list each id + what it does.
+All are for administrators. A read-only session is refused every one that writes, and `enter` and `reveal` altogether.
+
+| command | arguments | answers |
+|---|---|---|
+| `transfer.key.make` | `name`, `algorithm` (optional) | `name`, `algorithm`. The secret is made here and is not in the answer. |
+| `transfer.key.enter` | `name`, `algorithm` (optional), `secret` | `name`, `algorithm` |
+| `transfer.key.reveal` | `name` | `name`, `algorithm`, `secret`, once per key |
+| `transfer.key.list` | none | `name`, `algorithm`, `made`, `origin`, `revealed`, `usable` for every key |
+| `transfer.key.remove` | `name` | `name` |
+
+A command registered by the extension is not in the manifest's `contributes.commands`: none of these belongs on a command palette.
+
+## Keys
+
+- **Name:** a domain name, not the root. Letter case is kept and does not count: two keys cannot differ only in case.
+- **Algorithm:** `hmac-sha256` (the default), `hmac-sha384` or `hmac-sha512`. SHA-1 and MD5 are not offered. A key belongs to one algorithm: a message signed with the key's name and another algorithm is not this key.
+- **Made here:** the secret is random, as long as the hash (32, 48 or 64 octets). `reveal` shows it once, to copy to the other server. A second `reveal` is refused; if the copy was lost, remove the key and make a new one.
+- **Entered:** the other server made the secret. It is typed in as base64 (padded, no spaces or line breaks, 16 to 256 octets) and is never shown.
+- **Remove:** the key stops working at once.
+- **`usable: false`:** the record is there and its secret is gone, for example after the secret store was lost. Remove the key and add it again.
+
+A key is a `tsig-key` record and a secret in the secret store under `tsig-key.<record id>`. The record never holds the secret, a part of it or its length. Both are written or removed in one action. Only the extension's own code can write the record type, so a client cannot create, change or delete a key through the records command. The secret is in no log, no action journal row and no answer but `reveal`'s.
+
+`enter` and `reveal` are credential commands: never journaled, so they are not replayed or queued, and a failure is simply told to the caller.
 
 ## Contributes
 
@@ -43,4 +66,4 @@ Views (with target slots), settings, action types, source types.
 
 ## Notes / gotchas
 
-Anything non-obvious.
+A secret store that cannot be read is a fault, not a missing key: it is raised, so a signed message is not answered as if the key were unknown.

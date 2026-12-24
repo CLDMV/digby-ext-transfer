@@ -26,6 +26,9 @@
  */
 
 import { setupSettings } from "@cldmv/rummage/storage";
+import { self } from "@cldmv/rummage/runtime";
+import { setWire } from "../../lib/codec.mjs";
+import { createKeys } from "../../lib/keys.mjs";
 import { settings as _settingsSchema } from "../../../sql/settings.mjs";
 // Uncomment when you have tables to query:
 // import { eq } from "@cldmv/rummage/storage";
@@ -34,6 +37,9 @@ import { settings as _settingsSchema } from "../../../sql/settings.mjs";
 export const name = "transfer";
 
 export function activate(context) {
+	// The wire codec, captured into the one seam (src/lib/codec.mjs). Refused here when a leaf is missing.
+	setWire(self.wire);
+
 	// Wire this extension's settings declaration to its storage scope so the
 	// sibling leaves at src/api/transfer/settings/*.mjs can resolve what they
 	// validate against + which scope to read/write. Must run before any
@@ -45,9 +51,27 @@ export function activate(context) {
 	// Reading own custom tables:
 	// const rows = await context.storage.db.select().from(someTable).all();
 
-	// Register node-side commands here (the renderer reaches them via
-	// context.ext.invoke("transfer.<cmd>", …)). Track disposables on context.
-	// context.commands.register("transfer.hello", () => ({ ok: true }));
+	// The key commands (src/lib/keys.mjs). No leaf is published: no other extension may ask for keys.
+	const keys = createKeys({
+		records: {
+			find: (type, where) => self.host.records.find(type, where),
+			query: (type, filter) => self.host.records.query(type, filter),
+			apply: (mutation) => self.host.records.apply(mutation)
+		},
+		secrets: context.secrets
+	});
+	// `credential: true`: the host admits only an administrator who may write, keeps the call out of the action journal
+	// and lets the answer carry a secret. The other three ask for an administrator themselves.
+	const asAdmin = (id, run) =>
+		context.commands.register(id, async (input) => {
+			await self.host.admin.require(id);
+			return run(input);
+		});
+	asAdmin("transfer.key.make", keys.make);
+	asAdmin("transfer.key.list", keys.list);
+	asAdmin("transfer.key.remove", keys.remove);
+	context.commands.register("transfer.key.enter", keys.enter, { credential: true });
+	context.commands.register("transfer.key.reveal", keys.reveal, { credential: true });
 }
 
 export function deactivate() {
